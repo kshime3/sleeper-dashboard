@@ -91,3 +91,6 @@
 
 ## 2026-11-11
 - Owner saw a failed "Publish site" run (02:01 UTC). Cause: a GitHub-side hiccup — the site package uploaded fine, then GitHub's deploy step couldn't find it ("Fetching artifact metadata failed. Is githubstatus.com reporting issues…"). No code change involved; re-ran it and it succeeded. Hourly runs before and after were fine. The "Node.js 20 is deprecated" warning is GitHub updating its own tools; harmless.
+
+## 2026-11-21
+- Owner: "Publish site" failing on and off all morning (11:45, 13:59, 15:46 UTC; runs in between fine). Same GitHub-side timing problem as 11-11: package uploads, deploy can't find it within half a second. Hardened .github/workflows/publish.yml: wait 15 s before deploying, and retry the deploy once (after 45 s) if it still fails.
