@@ -209,7 +209,7 @@ details[open] summary { margin-bottom: 4px; }
 .lchip { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: var(--card-2); color: var(--muted); border: 1px solid var(--line); }
 .lchip.start { color: var(--text); border-color: var(--accent); }
 .gdrow.benchonly { opacity: .7; }
-.tabs { grid-template-columns: repeat(5, 1fr); }
+.tabs { grid-template-columns: repeat(6, 1fr); }
 .tabs button { font-size: 11px; }
 body.no-picker #league-picker { display: none; }
 
@@ -478,3 +478,33 @@ h1 .hq { color: var(--accent); }
   .score .vs, .card h2::before { color: #a86a00; }
 }
 .clear-row { text-align: right; margin: -4px 4px 4px; }
+
+/* ---------- Playoffs ---------- */
+.prow { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; background: none; border: 0; border-top: 1px solid var(--line); color: var(--text); padding: 9px 2px; text-align: left; cursor: pointer; font-size: 14px; }
+.prow:first-of-type { border-top: 0; }
+.prow.on { background: linear-gradient(90deg, var(--card-2), transparent 80%); }
+.prow > span:last-child { text-align: right; }
+b.good, .pbig.good { color: var(--good); }
+b.warn, .pbig.warn { color: var(--warn); }
+b.bad, .pbig.bad { color: var(--bad); }
+.pbig { font-family: 'Bebas Neue', sans-serif; font-size: 40px; line-height: 1; letter-spacing: .02em; }
+.pbig span { font-family: inherit; font-size: 18px; color: var(--muted); }
+.psub { font-size: 13px; color: var(--muted); margin: 12px 0 6px; text-transform: uppercase; letter-spacing: .06em; }
+.pneed { display: grid; grid-template-columns: 96px 1fr 44px; gap: 8px; align-items: center; font-size: 14px; padding: 3px 0; }
+.pneed b { text-align: right; }
+.pbar { height: 10px; border-radius: 5px; background: var(--card-2); overflow: hidden; }
+.pbar div { height: 100%; background: var(--good); }
+.proot { font-size: 14px; padding: 4px 0; }
+.bround { margin-top: 10px; }
+.bround h3 { font-size: 13px; color: var(--muted); margin: 0 0 6px; text-transform: uppercase; letter-spacing: .06em; }
+.bgame { background: var(--card-2); border-radius: 10px; padding: 4px 8px; margin-bottom: 6px; }
+.bteam { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; padding: 5px 0; font-size: 14px; }
+.bteam + .bteam { border-top: 1px solid var(--line); }
+.bteam.tbd { display: block; color: var(--muted); font-style: italic; font-size: 13px; }
+.bteam.me .bname { color: var(--accent); font-weight: 700; }
+.bteam.won { font-weight: 700; }
+.bteam.lost { opacity: .55; }
+.bseed { color: var(--muted); font-size: 12px; align-self: center; }
+.bname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip.mine { border-color: var(--accent); color: var(--accent); }
+.pcons { margin-top: 10px; }

@@ -62,6 +62,15 @@ const CONFIG = {
 
   // Your ESPN leagues (read through your private relay, tools/espn-relay.js on Cloudflare).
   // Owner-only: they need the owner's ESPN login, which lives only in Cloudflare.
+  // Playoffs tab: odds come from playing out the rest of the regular season many times.
+  playoffs: {
+    simulations: 10000,     // more = steadier odds, slower (10,000 takes well under a second)
+    seed: 12345,            // fixed, so the odds don't wobble each time you open the tab
+    defaultSpread: 25,      // week-to-week swing (points) for a team with too few games to measure
+    minSpread: 12,          // smallest swing allowed (nobody is perfectly predictable)
+    rootingMinSwing: 0.02,  // only list games that move your odds by at least 2 points (%)
+  },
+
   espn: {
     relay: 'https://espn-relay.kshime3.workers.dev',
     leagues: [

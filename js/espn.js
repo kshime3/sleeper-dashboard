@@ -183,6 +183,7 @@ async function loadEspnExtras(league) {
   const [set, tm] = await Promise.all([cachedJSON(base + '?view=mSettings'), cachedJSON(base + '?view=mTeam').catch(() => null)]);
   const st = set.settings || {};
   league.espnRules = (st.scoringSettings && st.scoringSettings.scoringItems) || [];
+  league.espnSeedRule = (st.scheduleSettings && st.scheduleSettings.playoffSeedingRule) || 'TOTAL_POINTS_SCORED'; // tiebreaker (Playoffs tab)
   const acq = st.acquisitionSettings || {};
   league.espnFaab = { using: !!acq.isUsingAcquisitionBudget, budget: acq.acquisitionBudget || 0, spent: {} };
   for (const t of (tm && tm.teams) || []) league.espnFaab.spent[t.id] = (t.transactionCounter && t.transactionCounter.acquisitionBudgetSpent) || 0;

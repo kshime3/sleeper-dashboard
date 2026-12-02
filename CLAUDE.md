@@ -61,6 +61,7 @@ js/trade.js           logic: Trade Analyzer (value = blended pts/g − best free
 js/standings.js       logic: Standings (guillotine: survivors first) and Weekly Recap (top/low score, blowout, closest, player of the week, best bench, most left on bench) + chat text
 js/history.js         logic: League history (follows previous_league_id back through every season; trades + transactions + player journeys + what traded picks became; finished seasons saved on the phone for good) and League records (champions from winners_bracket p=1, all-time per manager, single-game and season records from every week's matchups) and trades in hindsight (starting-lineup points for the receiving team since the trade)
 js/gameday.js         logic: Game Day tab (score card per league, every player you own once, grouped Playing now / Still to play / Done / Not playing)
+js/playoffs.js        logic: Playoffs tab (tiebreakers incl. ESPN head-to-head, 10,000-run season simulation → odds/bye/seed/what you need/who to root for, exact clinched/eliminated, Sleeper winners/losers brackets, ESPN brackets (projected from seeds until playoffs start); loads each regular-season week's matchups, finished weeks saved for good)
 js/player.js          logic: player details panel (who owns him in each league, points, game, injury, his journey in this league from League history)
 js/ui.js              display: draws each tab
 js/main.js            wires it together: two-pass loading (saved copies, then live), league picker, tabs, refresh on return

@@ -705,3 +705,146 @@ function renderFindResults(matches, q) {
     '<div><div class="pname">' + esc(m.b.player.name) + '</div><div class="pmeta">' + esc(m.team) + '</div></div>' +
     '<div class="ppts">' + fmtValue(m.b) + '<div class="pmeta">value</div></div></button>').join('');
 }
+
+// ---------- Playoffs ----------
+function fmtPct(p) {
+  if (p == null) return '–';
+  if (p >= 1) return '100%';
+  if (p <= 0) return '0%';
+  if (p > 0.995) return '>99%';
+  if (p < 0.005) return '<1%';
+  return Math.round(p * 100) + '%';
+}
+
+function playoffHeadline(an) {
+  if (!an.me) return '';
+  const o = an.odds[an.me.rid] || {};
+  if (an.status === 'clinched') return '✅ Clinched' + (an.season.byes && o.bye >= 1 ? ' + bye' : '');
+  if (an.status === 'eliminated') return '❌ Eliminated';
+  if (o.in >= 1) return '>99%'; // never missed in the simulations, but not locked in yet
+  if (o.in <= 0) return '<1%';
+  return fmtPct(o.in);
+}
+
+// One line per league at the top of the tab (tap = open that league).
+function renderPlayoffPicture(items, currentId) {
+  if (!items.length) return '';
+  const rows = items.map(it => {
+    let right;
+    if (it.guillotine) right = '<span class="pmeta">No playoffs (guillotine)</span>';
+    else if (!it.res) right = '<span class="pmeta">' + (it.error ? 'Couldn\'t load' : 'Working it out…') + '</span>';
+    else {
+      const an = it.res.an, o = an.me ? an.odds[an.me.rid] : null;
+      const cls = an.status === 'clinched' ? 'good' : an.status === 'eliminated' ? 'bad' : (o && o.in >= 0.5 ? 'good' : 'warn');
+      right = '<b class="' + cls + '">' + playoffHeadline(an) + '</b>' +
+        (o && an.status !== 'eliminated' && an.season.byes ? ' <span class="pmeta">· bye ' + fmtPct(o.bye) + '</span>' : '') +
+        (an.seedNow ? ' <span class="pmeta">· #' + an.seedNow + ' now</span>' : '');
+    }
+    return '<button class="prow' + (it.id === currentId ? ' on' : '') + '" data-poleague="' + esc(it.id) + '"><span class="tname">' + esc(it.short) + '</span><span>' + right + '</span></button>';
+  });
+  return '<div class="card"><h2>🏆 Playoff picture</h2>' + rows.join('') + '</div>';
+}
+
+function bracketTeam(t, winner) {
+  if (!t) return '<div class="bteam tbd">BYE</div>';
+  if (t.tbd) return '<div class="bteam tbd">' + esc(t.tbd) + '</div>';
+  const won = winner != null && winner === t.rid, lost = winner != null && winner !== t.rid;
+  return '<div class="bteam' + (t.mine ? ' me' : '') + (won ? ' won' : '') + (lost ? ' lost' : '') + '">' +
+    '<span class="bseed">' + (t.seed || '') + '</span><span class="bname">' + esc(t.name) + '</span>' +
+    '<span class="bpts">' + (t.pts != null ? fmtPts(t.pts) : '') + '</span></div>';
+}
+
+function renderBracketRounds(b) {
+  const wk = r => r.weeks && r.weeks.length ? ' · Week' + (r.weeks.length > 1 ? 's ' + r.weeks.join('–') : ' ' + r.weeks[0]) : '';
+  let html = '';
+  if (b.byes && b.byes.length) {
+    html += '<div class="bround"><h3>First-round bye</h3><div class="chips">' +
+      b.byes.map(t => '<span class="chip' + (t.mine ? ' mine' : '') + '">#' + t.seed + ' ' + esc(t.name) + '</span>').join('') + '</div></div>';
+  }
+  for (const r of b.rounds) {
+    if (!r.games.length) continue;
+    html += '<div class="bround"><h3>' + esc(r.label) + wk(r) + '</h3>' +
+      r.games.map(g => '<div class="bgame">' + (g.label ? '<div class="pmeta small">' + esc(g.label) + '</div>' : '') + bracketTeam(g.t1, g.winner) + bracketTeam(g.t2, g.winner) + '</div>').join('') + '</div>';
+  }
+  if (b.place && b.place.length) {
+    html += '<div class="bround"><h3>Place games</h3>' +
+      b.place.map(g => '<div class="bgame"><div class="pmeta small">' + esc(g.label) + wk(g) + '</div>' + bracketTeam(g.t1, g.winner) + bracketTeam(g.t2, g.winner) + '</div>').join('') + '</div>';
+  }
+  return html;
+}
+
+function renderPlayoffs(res, league, pictureHtml) {
+  let html = pictureHtml;
+  const an = res.an, me = an.me, s = an.season;
+  const name = rid => esc((an.season.teams.find(t => t.rid === rid) || {}).name || 'Team ' + rid);
+  const mark = (b, mineRid) => { // tag my team inside a bracket
+    const tag = t => { if (t && t.rid === mineRid) t.mine = true; };
+    if (!b) return;
+    (b.byes || []).forEach(tag);
+    for (const r of b.rounds || []) for (const g of r.games) { tag(g.t1); tag(g.t2); }
+    for (const g of b.place || []) { tag(g.t1); tag(g.t2); }
+  };
+  if (me) { mark(res.bracket, me.rid); mark(res.consolation, me.rid); }
+
+  // Your path
+  if (me) {
+    const o = an.odds[me.rid];
+    html += '<div class="card"><h2>Your path to the playoffs</h2>' +
+      '<div class="pbig ' + (an.status === 'eliminated' ? 'bad' : an.status === 'clinched' || o.in >= 0.5 ? 'good' : 'warn') + '">' + playoffHeadline(an) +
+      (an.status !== 'clinched' && an.status !== 'eliminated' ? '<span> chance to make it</span>' : '') + '</div>' +
+      '<div class="pmeta">' + esc(me.name) + ' · ' + me.w + '-' + me.l + (me.t ? '-' + me.t : '') + ' · #' + an.seedNow + ' right now · top ' + s.spots + ' get in' +
+      (s.byes ? ', top ' + s.byes + ' get a bye' : '') + '</div>';
+    if (an.weeksLeft.length && an.status !== 'eliminated') {
+      html += '<div class="chips" style="margin-top:8px">' +
+        (s.byes ? '<span class="chip">Bye: <b>' + fmtPct(o.bye) + '</b></span>' : '') +
+        '<span class="chip">Most likely seed: <b>#' + o.likelySeed + '</b></span>' +
+        '<span class="chip">' + an.weeksLeft.length + ' week' + (an.weeksLeft.length > 1 ? 's' : '') + ' left (wk ' + an.weeksLeft.join(', ') + ')</span></div>';
+    }
+    if (!an.weeksLeft.length) html += '<div class="pmeta" style="margin-top:6px">The regular season is over.</div>';
+    const sim = an.sim;
+    if (sim && an.status !== 'clinched' && an.status !== 'eliminated') {
+      if (sim.byMyWins.length > 1 && sim.byMyWins.some(b => b.chance < 0.995)) {
+        const of = sim.byMyWins[0].of;
+        const label = w => w === of ? (of === 1 ? 'Win' : of === 2 ? 'Win both' : 'Win all ' + of) : w === 0 ? (of === 1 ? 'Lose' : of === 2 ? 'Lose both' : 'Lose all') : 'Win ' + w + ' of ' + of;
+        html += '<h3 class="psub">What you need</h3>' + sim.byMyWins.map(b =>
+          '<div class="pneed"><span>' + label(b.wins) + '</span><div class="pbar"><div style="width:' + Math.round(b.chance * 100) + '%"></div></div><b>' + fmtPct(b.chance) + '</b></div>').join('');
+        if (s.median) html += '<div class="pmeta small">Your weekly win vs the league median counts too — it\'s included in these odds.</div>';
+      }
+      if (sim.thisWeek && sim.thisWeek.lose < 0.995) {
+        html += '<div class="pmeta" style="margin-top:6px">Week ' + sim.thisWeek.week + ': win → <b>' + fmtPct(sim.thisWeek.win) + '</b>, lose → <b>' + fmtPct(sim.thisWeek.lose) + '</b></div>';
+      }
+      if (sim.guide.length) {
+        html += '<h3 class="psub">Who to root for' + (sim.thisWeek ? ' in week ' + sim.thisWeek.week : '') + '</h3>' + sim.guide.slice(0, 6).map(g =>
+          '<div class="proot">📣 <b>' + name(g.rootFor) + '</b> over ' + name(g.against) + ' <span class="pmeta">(' + Math.round(g.swing * 100) + ' pt swing)</span></div>').join('');
+      }
+    }
+    html += '</div>';
+  }
+
+  // Everyone's odds
+  html += '<div class="card"><h2>' + (an.sim ? 'Playoff odds' : 'Final standings') + '</h2><table class="stand"><thead><tr><th>#</th><th>Team</th><th>W-L</th><th>' +
+    (an.sim ? 'In' : 'PF') + '</th>' + (an.sim && s.byes ? '<th>Bye</th>' : '') + '</tr></thead><tbody>';
+  an.order.forEach((t, i) => {
+    const o = an.odds[t.rid];
+    html += '<tr class="' + (t.mine ? 'me ' : '') + (i + 1 === s.spots ? 'cutline' : '') + '"><td>' + (i + 1) + '</td><td><div class="tname">' + esc(t.name) + '</div><div class="pmeta">' + t.pf.toFixed(1) + ' pts</div></td>' +
+      '<td class="num">' + t.w + '-' + t.l + (t.t ? '-' + t.t : '') + '</td>' +
+      (an.sim ? '<td class="num"><b>' + fmtPct(o.in) + '</b></td>' + (s.byes ? '<td class="num">' + fmtPct(o.bye) + '</td>' : '') : '<td class="num">' + t.pf.toFixed(1) + '</td>') + '</tr>';
+  });
+  html += '</tbody></table><div class="pmeta small" style="margin-top:6px">' +
+    (an.sim ? 'Odds from playing out the rest of the season ' + CONFIG.playoffs.simulations.toLocaleString() + ' times, using each team\'s scoring so far' + (s.median ? ' (plus the weekly median win)' : '') + '. ' : '') +
+    'Ties broken by ' + (s.tiebreak === 'h2h' ? 'head-to-head record among the tied teams, then points' : 'points scored') + '. Line = playoff cutoff.</div></div>';
+
+  // Bracket
+  if (res.bracket) {
+    html += '<div class="card"><h2>' + (res.bracket.projected ? 'Projected bracket' : 'Bracket') + '</h2>' +
+      (res.bracket.projected ? '<div class="pmeta small">If the season ended today. Playoffs start week ' + res.startWeek + '.</div>' : '') +
+      renderBracketRounds(res.bracket);
+    if (res.consolation && res.consolation.rounds.some(r => r.games.length)) {
+      html += '<details class="pcons"><summary>Consolation bracket</summary>' + renderBracketRounds(res.consolation) + '</details>';
+    } else if (res.bracket.projected && isEspn(league)) {
+      html += '<div class="pmeta small" style="margin-top:6px">The consolation bracket shows up once ESPN starts the playoffs.</div>';
+    }
+    html += '</div>';
+  }
+  return html;
+}

@@ -37,6 +37,8 @@ Let friends use the same link with their own leagues.
 - **FantasyPros:** dynasty values would be seen by more people. Keep the credit and link to FantasyPros everywhere they appear (the condition the owner set).
 - **ESPN leagues** (below) would stay just for the owner: they need the owner's private ESPN login cookies.
 
+- **Playoffs tab** (2026-12-02) is friend-ready: built only from each league's public Sleeper data and settings.
+
 **Size:** about one session of work.
 
 **Status:** parked (owner's choice, 2026-11-02). Future changes should keep this possible; CLAUDE.md has a working rule to check, and to tell the owner when something would make it harder.

@@ -3,7 +3,7 @@ const app = {
   me: null, players: null, playersSavedAt: null, schedule: null,
   leagueData: {},      // league_id -> { rosters, users, matchups }
   leagueId: null,
-  tab: ['team', 'gameday', 'waivers', 'trade', 'standings'].includes(Store.get('sd_tab')) ? Store.get('sd_tab') : 'team', // reopen on your last tab
+  tab: ['team', 'gameday', 'waivers', 'trade', 'standings', 'playoffs'].includes(Store.get('sd_tab')) ? Store.get('sd_tab') : 'team', // reopen on your last tab
   tradePos: 'ALL',
   ideaFilter: Object.assign({ size: 'any', pos: 'ANY', picks: 'any' }, Store.get('sd_idea_filter') || {}),
   uiKeep: {},          // league_id -> on-screen choices kept across refreshes
@@ -58,6 +58,8 @@ async function showLeague() {
       league, rosters: d.rosters, users: d.users, matchups: d.matchups,
       players: app.players, week, userId: app.me.user.user_id, byes, games: app.games,
     });
+
+    if (tab === 'playoffs') return showPlayoffs(league, week);
 
     if (tab === 'team') {
       if (app.games && app.games.anyLive) team.liveNote = '🟢 Games live — scores update every minute' + (app.liveAt ? ' (last ' + timeOf(app.liveAt) + ')' : '');
@@ -446,6 +448,7 @@ async function loadAll(forcePlayers, mode) {
     app.uiKeep[id] = { trade: d.trade, recapWeek: d.recapWeek };
   }
   app.leagueData = {};
+  app.playoffs = {};
   clearStatsCache();
   // Wait for both to finish (even if one fails) so nothing from this pass keeps running into the next.
   const [meR, plR] = await Promise.allSettled([loadMe(CONFIG.username), loadPlayers(forcePlayers)]);
@@ -485,6 +488,61 @@ async function reloadAll(forcePlayers) {
     btn.classList.remove('spin');
   }
 }
+
+// ---------- Playoffs tab ----------
+// Works out every league (for the "Playoff picture" at the top), this league first.
+app.playoffs = {}; // league_id -> promise of loadPlayoffs result
+function playoffsFor(league, week) {
+  const id = league.league_id;
+  if (!app.playoffs[id]) {
+    app.playoffs[id] = loadPlayoffs(league, app.leagueData[id], {
+      week, players: app.players, games: app.games, userId: app.me.user.user_id,
+    }).then(res => (app.playoffs[id].res = res), err => { app.playoffs[id].error = err; throw err; });
+    app.playoffs[id].catch(() => {});
+  }
+  return app.playoffs[id];
+}
+
+function playoffPicture() {
+  return renderPlayoffPicture(app.me.leagues.map(l => {
+    const p = app.playoffs[l.league_id];
+    return { id: l.league_id, short: leagueShortName(l), guillotine: isGuillotine(l), res: p && p.res, error: p && p.error };
+  }), app.leagueId);
+}
+
+async function showPlayoffs(league, week) {
+  const view = $('#view');
+  const id = league.league_id;
+  const stillHere = () => app.leagueId === id && app.tab === 'playoffs';
+  const draw = () => {
+    if (!stillHere()) return;
+    const p = app.playoffs[id];
+    if (isGuillotine(league)) view.innerHTML = playoffPicture() + '<div class="card"><h2>🪓 ' + esc(league.name) + '</h2><div class="pmeta">Guillotine leagues have no playoffs — the last team standing wins.</div></div>';
+    else if (p && p.res) view.innerHTML = renderPlayoffs(p.res, league, playoffPicture());
+    else if (p && p.error) view.innerHTML = playoffPicture() + renderError(p.error.message);
+  };
+  if (!isGuillotine(league)) {
+    if (!(app.playoffs[id] && app.playoffs[id].res) && NET.mode !== 'cache') view.innerHTML = chalkMsg('🏆 Running the numbers…', 'Playing out the rest of the season 10,000 times');
+    await playoffsFor(league, week).catch(() => {});
+  }
+  draw();
+  if (NET.mode === 'cache') return; // the rest of the leagues on the live pass
+  // Then every other league for the picture card (redraw as each one finishes).
+  await loadAllLeagues(week).catch(() => {});
+  await Promise.all(app.me.leagues.filter(l => !isGuillotine(l) && app.leagueData[l.league_id]).map(l => playoffsFor(l, week).then(draw, draw)));
+  draw();
+}
+
+// Tap a league in the Playoff picture: open it (stay on Playoffs).
+$('#view').addEventListener('click', e => {
+  const row = e.target.closest('[data-poleague]');
+  if (!row) return;
+  app.leagueId = row.dataset.poleague;
+  Store.set('sd_league', app.leagueId);
+  $('#league-picker').value = app.leagueId;
+  showLeague();
+  window.scrollTo(0, 0);
+});
 
 // ---------- Game Day tab: every league at once ----------
 async function loadAllLeagues(week) {

@@ -94,3 +94,11 @@
 
 ## 2026-11-21
 - Owner: "Publish site" failing on and off all morning (11:45, 13:59, 15:46 UTC; runs in between fine). Same GitHub-side timing problem as 11-11: package uploads, deploy can't find it within half a second. Hardened .github/workflows/publish.yml: wait 15 s before deploying, and retry the deploy once (after 45 s) if it still fails.
+
+## 2026-12-02
+- Owner asked for a **Playoffs tab** (brackets + paths to the playoffs). Checked every league's playoff settings: all start week 15 with 6 teams (top 2 byes); Locus and Shiva also give a weekly win/loss vs the league median; Gentlemen breaks ties by head-to-head, the rest by points; Guillotine has no playoffs. Owner chose: 6th tab, include the consolation bracket, and a "Playoff picture" card for all leagues.
+- Built **🏆 Playoffs** (js/playoffs.js + renderPlayoffs in ui.js; Standings tab icon is now 📊): Playoff picture (every league's odds, bye odds and current seed; tap to switch), Your path (odds, clinched/eliminated worked out exactly, bye %, most likely seed, "what you need" by wins left, this week win/lose odds, who to root for), everyone's odds table, bracket (Sleeper's own projected/live bracket with byes, place games and collapsed consolation bracket; ESPN projected from its seeds until week 15, then ESPN's real bracket). Odds = the rest of the season played out 10,000 times from each team's weekly scoring (average and swing), including partly played weeks and median wins. Settings in CONFIG.playoffs.
+- Checked: our standings order matches ESPN's own seeds 1–12 for Gentlemen (head-to-head ties); all 6 leagues load with no errors.
+- Week 13 odds: MFFL 21%, Locus 89%, Dynasty clinched (bye >99%), Gentlemen 28%, Shiva >99%.
+
+**Next:** owner tests the Playoffs tab on their phone.
