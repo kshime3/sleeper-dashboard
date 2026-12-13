@@ -102,3 +102,6 @@
 - Week 13 odds: MFFL 21%, Locus 89%, Dynasty clinched (bye >99%), Gentlemen 28%, Shiva >99%.
 
 **Next:** owner tests the Playoffs tab on their phone.
+
+## 2026-12-13
+- Owner asked about their Gentlemen (ESPN) playoff scenario in week 14. Found ESPN's head-to-head tiebreaker for 3+ tied teams works one seed at a time: the best record against the other tied teams takes the next seed, then it's worked out again for the teams left (points scored if still level). Our version ranked the whole group at once, which put Gentlemen's four 6-7 teams in the wrong order. Fixed rankTeams; our order now matches ESPN's seeds 1–12 exactly.

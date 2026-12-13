@@ -17,24 +17,28 @@ function rankTeams(teams, tiebreak, h2h) {
   const byPf = (a, b) => b.pf - a.pf;
   const sorted = teams.slice().sort((a, b) => pct(b) - pct(a) || byPf(a, b));
   if (tiebreak !== 'h2h') return sorted;
-  // Head-to-head: tied teams ranked by their combined record against each other, then points scored.
+  // Head-to-head (how ESPN does it): among the tied teams, the best record against the others
+  // (then points scored) takes the next seed; then it's worked out again for the teams left.
   const out = [];
   for (let i = 0; i < sorted.length;) {
     let j = i;
     while (j < sorted.length && pct(sorted[j]) === pct(sorted[i])) j++;
-    const group = sorted.slice(i, j);
-    if (group.length > 1) {
+    let left = sorted.slice(i, j);
+    const group = [];
+    while (left.length) {
       const hp = {};
-      for (const a of group) {
+      for (const a of left) {
         let w = 0, g = 0;
-        for (const b of group) {
+        for (const b of left) {
           if (a === b) continue;
           const aw = h2h[a.rid + '|' + b.rid] || 0, bw = h2h[b.rid + '|' + a.rid] || 0;
           w += aw; g += aw + bw;
         }
         hp[a.rid] = g ? w / g : 0.5;
       }
-      group.sort((a, b) => hp[b.rid] - hp[a.rid] || byPf(a, b));
+      const best = left.slice().sort((a, b) => hp[b.rid] - hp[a.rid] || byPf(a, b))[0];
+      group.push(best);
+      left = left.filter(t => t !== best);
     }
     out.push(...group);
     i = j;
