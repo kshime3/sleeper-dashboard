@@ -82,7 +82,8 @@ const CONFIG = {
   // Your notes about each league (matched by league name). Sleeper's own settings
   // don't always say this clearly, so we write it down.
   leagueNotes: {
-    'MFFL': { format: 'keeper', short: 'MFFL', note: 'One keeper, costs a 6th-round pick every year' },
+    'MFFL': { format: 'keeper', short: 'MFFL', note: 'One keeper, costs a 6th-round pick every year',
+      playoffPointsSpots: 1 }, // league rule (2026 draft): 6th playoff spot = most points among the bottom 5 by record
     'MFFL Dynasty': { format: 'dynasty', short: 'Dynasty' },
     'LocusLeague': { short: 'Locus' },
   },

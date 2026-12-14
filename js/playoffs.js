@@ -46,6 +46,19 @@ function rankTeams(teams, tiebreak, h2h) {
   return out;
 }
 
+// Playoff order with a league's own rules on top of the standings. Some leagues (set in
+// CONFIG.leagueNotes: playoffPointsSpots) give their last playoff spot(s) to the most points
+// scored among the teams that missed out by record.
+function playoffOrder(teams, season, h2h) {
+  const base = rankTeams(teams, season.tiebreak, h2h || season.h2h);
+  const k = season.pointsSpots || 0;
+  if (!k) return base;
+  const byRecord = Math.max(0, season.spots - k);
+  const rest = base.slice(byRecord);
+  const wild = rest.slice().sort((a, b) => b.pf - a.pf).slice(0, k);
+  return base.slice(0, byRecord).concat(wild, rest.filter(t => !wild.includes(t)));
+}
+
 function byesFor(spots) {
   // Smallest bracket size (power of two) that fits, minus the teams in it = byes (6 teams -> 2 byes)
   let size = 1;
@@ -122,7 +135,7 @@ function simulateSeason(season) {
         for (const t of season.teams) { if (pts[t.rid] > mid) rec[t.rid].w++; else rec[t.rid].l++; }
       }
     });
-    const order = rankTeams(Object.values(rec), season.tiebreak, h2h);
+    const order = playoffOrder(Object.values(rec), season, h2h);
     order.forEach((r, i) => {
       const tt = tally[r.rid];
       tt.seeds[i + 1]++;
@@ -175,6 +188,10 @@ function playoffStatus(season) {
   const myMax = cur(me) + gamesLeft(me.rid), myMin = cur(me);
   const others = season.teams.filter(t => t !== me);
   // Eliminated: at least `spots` teams already have more wins than your best possible finish
+  if (season.pointsSpots) { // a points spot can't be ruled in or out exactly; only a sure top spot by record counts
+    const couldCatch = others.filter(t => cur(t) + gamesLeft(t.rid) >= myMin).length;
+    return couldCatch < season.spots - season.pointsSpots ? 'clinched' : 'alive';
+  }
   const surelyAbove = others.filter(t => cur(t) > myMax).length;
   if (surelyAbove >= season.spots) return 'eliminated';
   // Clinched: fewer than `spots` teams could possibly reach (or tie) your current total
@@ -337,13 +354,13 @@ function buildSeason(ctx) {
     remaining.push({ week: w, games: pairs(ms).map(([a, b]) => [a.roster_id, b.roster_id]), partial });
   }
   const spots = Math.min(league.settings.playoff_teams || 0, teams.length);
-  return { teams, remaining, median: !!ctx.median, tiebreak: ctx.tiebreak || 'pf', h2h, spots, byes: byesFor(spots), startWeek: regEnd + 1 };
+  return { teams, remaining, median: !!ctx.median, tiebreak: ctx.tiebreak || 'pf', pointsSpots: ctx.pointsSpots || 0, h2h, spots, byes: byesFor(spots), startWeek: regEnd + 1 };
 }
 
 // Everything the Playoffs tab shows for one league.
 function analyzePlayoffs(season) {
   const sim = season.remaining.length ? simulateSeason(season) : null;
-  const order = rankTeams(season.teams, season.tiebreak, season.h2h);
+  const order = playoffOrder(season.teams, season);
   const me = season.teams.find(t => t.mine);
   let status = playoffStatus(season);
   const odds = {};
@@ -410,15 +427,20 @@ async function loadPlayoffs(league, d, ctx) {
       weekly[w] = w === week ? d.matchups : await (w <= counted ? savedFirstJSON : cachedJSON)(base + '/matchups/' + w).catch(() => []);
     });
     season = buildSeason({ league, rosters: d.rosters, users: d.users, weekly, counted, regEnd, curWeek: week, players, games, userId,
-      median: st.league_average_match === 1, tiebreak: 'pf' });
+      median: st.league_average_match === 1, tiebreak: 'pf', pointsSpots: (CONFIG.leagueNotes[league.name] || {}).playoffPointsSpots || 0 });
     const [wb, lb] = await Promise.all([getJSON(base + '/winners_bracket').catch(() => null), getJSON(base + '/losers_bracket').catch(() => null)]);
     const seeds = {};
-    rankTeams(season.teams, 'pf', {}).forEach((t, i) => { seeds[t.rid] = i + 1; });
+    playoffOrder(season.teams, season).forEach((t, i) => { seeds[t.rid] = i + 1; });
     const weekPts = {};
     for (const w of weeks) if (w > regEnd && weekly[w]) weekPts[w] = Object.fromEntries(weekly[w].filter(m => m.points > 0).map(m => [m.roster_id, m.points]));
     const bctx = { names, seeds, weekPts, startWeek: regEnd + 1, projected: week <= regEnd, roundType: st.playoff_round_type || 0 };
-    bracket = sleeperBracket(wb, bctx);
-    consolation = sleeperBracket(lb, Object.assign({}, bctx, { consolation: true }));
+    if (season.pointsSpots && week <= regEnd) {
+      // Sleeper doesn't know the league's points-spot rule, so its projected bracket would be wrong: build our own.
+      bracket = projectedBracket(playoffOrder(season.teams, season), season.spots, regEnd + 1, names);
+    } else {
+      bracket = sleeperBracket(wb, bctx);
+      consolation = sleeperBracket(lb, Object.assign({}, bctx, { consolation: true }));
+    }
   }
   return { an: analyzePlayoffs(season), bracket, consolation, startWeek: season.startWeek, names };
 }

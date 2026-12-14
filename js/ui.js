@@ -832,7 +832,8 @@ function renderPlayoffs(res, league, pictureHtml) {
   });
   html += '</tbody></table><div class="pmeta small" style="margin-top:6px">' +
     (an.sim ? 'Odds from playing out the rest of the season ' + CONFIG.playoffs.simulations.toLocaleString() + ' times, using each team\'s scoring so far' + (s.median ? ' (plus the weekly median win)' : '') + '. ' : '') +
-    'Ties broken by ' + (s.tiebreak === 'h2h' ? 'head-to-head record among the tied teams, then points' : 'points scored') + '. Line = playoff cutoff.</div></div>';
+    'Ties broken by ' + (s.tiebreak === 'h2h' ? 'head-to-head record among the tied teams, then points' : 'points scored') + '. Line = playoff cutoff.' +
+    (s.pointsSpots ? ' League rule: the last ' + (s.pointsSpots > 1 ? s.pointsSpots + ' spots go' : 'spot goes') + ' to the most points scored among the teams below the top ' + (s.spots - s.pointsSpots) + ' by record.' : '') + '</div></div>';
 
   // Bracket
   if (res.bracket) {
